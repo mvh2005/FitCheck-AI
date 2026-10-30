@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { imageUrl } from '../utils/api'
+// With Supabase Storage, image_url is a full URL — no helper needed
 
 export default function ClothingItem({ item, onDelete }) {
   const [deleting, setDeleting] = useState(false)

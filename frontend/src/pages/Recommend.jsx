@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import toast from 'react-hot-toast'
-import { getRecommendations, imageUrl } from '../utils/api'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 
 const OCCASIONS = [
   { label: 'casual', emoji: '😎' },
@@ -108,7 +109,7 @@ function OutfitCard({ outfit, rank }) {
             {/* Image */}
             <div className="aspect-square" style={{ background: '#0A0A0F' }}>
               <img
-                src={imageUrl(data?.image_filename)}
+                src={data?.image_url}
                 alt={label}
                 className="w-full h-full object-cover"
                 onError={e => {
@@ -202,29 +203,31 @@ function LoadingPulse() {
 }
 
 export default function Recommend() {
-  const userId = localStorage.getItem('fitcheck_user_id') || 'guest'
-  const skinTone = localStorage.getItem('fitcheck_skin_tone') || '#c68642'
+  const { user } = useAuth()
   const [occasion, setOccasion] = useState('')
-  const [styleNote, setStyleNote] = useState('')
+  const [style, setStyle] = useState('')
+  const [count, setCount] = useState(3)
   const [loading, setLoading] = useState(false)
   const [outfits, setOutfits] = useState(null)
   const [usedOccasion, setUsedOccasion] = useState('')
 
   const handleRecommend = async () => {
     if (!occasion) return toast.error('Pick an occasion first 👀')
-    const fd = new FormData()
-    fd.append('user_id', userId)
-    fd.append('occasion', occasion)
-    fd.append('style_preference', styleNote)
     setLoading(true)
     setOutfits(null)
     try {
-      const { data } = await getRecommendations(fd)
+      const { data, error } = await supabase.functions.invoke('generate-outfits', {
+        body: { occasion, style, count },
+      })
+      if (error) throw error
       setOutfits(data.outfits || [])
       setUsedOccasion(occasion)
-      if (data.outfits?.length === 0) toast.error('No fits found — add more pieces to your closet 👗')
-    } catch {
-      toast.error('AI is thinking... is the backend running? 🤔')
+      if ((data.outfits || []).length === 0) {
+        toast.error('No fits found — add more pieces to your closet 👗')
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('Could not generate fits. Is the Edge Function deployed? 🤔')
     } finally {
       setLoading(false)
     }
@@ -257,28 +260,24 @@ export default function Recommend() {
         transition={{ delay: 0.1, duration: 0.5 }}
         className="glass-card p-6 mb-8 space-y-6"
       >
-        {/* Skin tone display */}
-        <div className="flex items-center gap-3 pb-4"
-          style={{ borderBottom: '1px solid rgba(42,42,58,0.4)' }}>
-          <div className="relative">
-            <div className="w-10 h-10 rounded-full border-2 flex-shrink-0"
-              style={{ backgroundColor: skinTone, borderColor: 'rgba(255,255,255,0.15)' }} />
-            <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full flex items-center justify-center text-xs"
-              style={{ background: 'linear-gradient(135deg, #A855F7, #06B6D4)' }}>
-              ✓
+        {/* Skin tone display — shown if stored from profile setup */}
+        {localStorage.getItem('fitcheck_skin_tone') && (
+          <div className="flex items-center gap-3 pb-4"
+            style={{ borderBottom: '1px solid rgba(42,42,58,0.4)' }}>
+            <div className="relative">
+              <div className="w-10 h-10 rounded-full border-2 flex-shrink-0"
+                style={{ backgroundColor: localStorage.getItem('fitcheck_skin_tone'), borderColor: 'rgba(255,255,255,0.15)' }} />
+              <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full flex items-center justify-center text-xs"
+                style={{ background: 'linear-gradient(135deg, #A855F7, #06B6D4)' }}>
+                ✓
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted">Your skin tone</p>
+              <p className="text-sm font-mono text-soft mt-0.5">{localStorage.getItem('fitcheck_skin_tone')}</p>
             </div>
           </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted">Your skin tone</p>
-            <p className="text-sm font-mono text-soft mt-0.5">{skinTone}</p>
-          </div>
-          <div className="ml-auto">
-            <span className="text-xs px-3 py-1 rounded-full font-medium"
-              style={{ background: 'rgba(168,85,247,0.1)', color: '#C084FC', border: '1px solid rgba(168,85,247,0.25)' }}>
-              AI-matched
-            </span>
-          </div>
-        </div>
+        )}
 
         {/* Occasions */}
         <div>
@@ -302,8 +301,8 @@ export default function Recommend() {
             Style note <span className="normal-case tracking-normal font-normal">(optional)</span>
           </label>
           <input
-            value={styleNote}
-            onChange={e => setStyleNote(e.target.value)}
+            value={style}
+            onChange={e => setStyle(e.target.value)}
             placeholder="e.g. minimalist, y2k, coquette, streetwear…"
             className="genz-input"
           />

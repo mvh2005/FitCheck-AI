@@ -5,21 +5,20 @@ import { useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import Auth from './pages/Auth'
 import Dashboard from './pages/Dashboard'
-import Onboard from './pages/Onboard'
 import Wardrobe from './pages/Wardrobe'
 import Recommend from './pages/Recommend'
-import RandomOutfit from './pages/RandomOutfit'
 
 const NAV = [
-  { to: '/dashboard',     icon: '⊞',  label: 'Dashboard',     id: 'nav-dashboard' },
-  { to: '/wardrobe',      icon: '👗',  label: 'My Closet',     id: 'nav-wardrobe' },
-  { to: '/recommend',     icon: '✨',  label: 'Get Fits',      id: 'nav-recommend' },
-  { to: '/random-outfit', icon: '🎲',  label: 'Random Outfit', id: 'nav-random',  hot: true },
+  { to: '/dashboard', icon: '⊞', label: 'Dashboard', id: 'nav-dashboard' },
+  { to: '/wardrobe',  icon: '👗', label: 'My Closet', id: 'nav-wardrobe'  },
+  { to: '/recommend', icon: '✨', label: 'Get Fits',  id: 'nav-recommend' },
 ]
 
 function Sidebar() {
   const { user, logout } = useAuth()
-  const initial = (user?.displayName || user?.username || 'U')[0].toUpperCase()
+  // Supabase user.email is always available; display name may not exist
+  const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Stylist'
+  const initial = displayName[0].toUpperCase()
 
   return (
     <aside className="sidebar">
@@ -42,22 +41,19 @@ function Sidebar() {
           >
             <span className="sidebar-link-icon">{n.icon}</span>
             <span className="sidebar-link-label">{n.label}</span>
-            {n.hot && (
-              <span className="sidebar-hot-badge">NEW</span>
-            )}
           </NavLink>
         ))}
       </nav>
 
       {/* Bottom user section */}
       <div className="sidebar-footer">
-        <NavLink to="/onboard" id="nav-profile" className="sidebar-user">
+        <div className="sidebar-user">
           <div className="sidebar-avatar">{initial}</div>
           <div className="sidebar-user-info">
-            <p className="sidebar-user-name">{user?.displayName || user?.username}</p>
-            <p className="sidebar-user-sub">@{user?.username}</p>
+            <p className="sidebar-user-name">{displayName}</p>
+            <p className="sidebar-user-sub">{user?.email}</p>
           </div>
-        </NavLink>
+        </div>
         <button id="nav-logout" onClick={logout} className="sidebar-logout" title="Sign out">
           ↪
         </button>
@@ -125,15 +121,13 @@ export default function App() {
             <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Auth />} />
 
             {/* Protected routes */}
-            <Route path="/dashboard"     element={<ProtectedRoute><PageWrap><Dashboard /></PageWrap></ProtectedRoute>} />
-            <Route path="/onboard"       element={<ProtectedRoute><PageWrap><Onboard /></PageWrap></ProtectedRoute>} />
-            <Route path="/wardrobe"      element={<ProtectedRoute><PageWrap><Wardrobe /></PageWrap></ProtectedRoute>} />
-            <Route path="/recommend"     element={<ProtectedRoute><PageWrap><Recommend /></PageWrap></ProtectedRoute>} />
-            <Route path="/random-outfit" element={<ProtectedRoute><PageWrap><RandomOutfit /></PageWrap></ProtectedRoute>} />
+            <Route path="/dashboard" element={<ProtectedRoute><PageWrap><Dashboard /></PageWrap></ProtectedRoute>} />
+            <Route path="/wardrobe"  element={<ProtectedRoute><PageWrap><Wardrobe /></PageWrap></ProtectedRoute>} />
+            <Route path="/recommend" element={<ProtectedRoute><PageWrap><Recommend /></PageWrap></ProtectedRoute>} />
 
             {/* Default redirect */}
-            <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
-            <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
+            <Route path="/"  element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
+            <Route path="*"  element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
           </Routes>
         </AnimatePresence>
       </main>

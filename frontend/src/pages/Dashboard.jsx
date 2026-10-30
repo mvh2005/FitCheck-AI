@@ -8,7 +8,7 @@ const FEATURES = [
     icon: '👗',
     emoji_bg: 'linear-gradient(135deg, #818CF8, #A855F7)',
     title: 'My Wardrobe',
-    desc: 'Upload and manage your clothing collection. AI detects category, color & pattern automatically.',
+    desc: 'Upload and manage your clothing collection. AI auto-tags each item with category, color & style.',
     cta: 'Open Closet →',
     href: '/wardrobe',
     tag: 'Digital Closet',
@@ -20,37 +20,12 @@ const FEATURES = [
     icon: '✨',
     emoji_bg: 'linear-gradient(135deg, #06B6D4, #34D399)',
     title: 'Get Fits',
-    desc: 'Tell us the vibe. AI picks the best outfit combos from your closet, matched to your skin tone.',
+    desc: 'Choose an occasion. AI picks 1–5 outfit combinations built ONLY from clothes you actually own.',
     cta: 'Generate Fits →',
     href: '/recommend',
     tag: 'AI Stylist',
     tagColor: '#06B6D4',
     tagBg: 'rgba(6,182,212,0.12)',
-  },
-  {
-    id: 'dash-random',
-    icon: '🎲',
-    emoji_bg: 'linear-gradient(135deg, #F97316, #EC4899)',
-    title: 'Random Outfit',
-    desc: 'Upload any photo and let our AI surprise you with a completely unique outfit suggestion.',
-    cta: 'Surprise Me →',
-    href: '/random-outfit',
-    tag: 'Gemini Vision',
-    tagColor: '#F97316',
-    tagBg: 'rgba(249,115,22,0.12)',
-    hot: true,
-  },
-  {
-    id: 'dash-profile',
-    icon: '👤',
-    emoji_bg: 'linear-gradient(135deg, #EC4899, #F97316)',
-    title: 'My Profile',
-    desc: 'Set up your style profile — skin tone, body type & preferences power all AI recommendations.',
-    cta: 'Edit Profile →',
-    href: '/onboard',
-    tag: 'Style DNA',
-    tagColor: '#EC4899',
-    tagBg: 'rgba(236,72,153,0.12)',
   },
 ]
 
@@ -65,13 +40,7 @@ const stagger = {
 export default function Dashboard() {
   const { user } = useAuth()
   const nav = useNavigate()
-  const wardrobeCount = (() => {
-    try {
-      const uid = localStorage.getItem('fitcheck_user_id')
-      return uid ? (parseInt(localStorage.getItem(`fitcheck_count_${uid}`) || '0')) : 0
-    } catch { return 0 }
-  })()
-  const skinTone = localStorage.getItem('fitcheck_skin_tone') || null
+  const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Stylist'
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -90,7 +59,7 @@ export default function Dashboard() {
         </p>
         <h1 className="font-display font-bold text-4xl sm:text-5xl text-bright leading-tight">
           Welcome back,{' '}
-          <span className="gradient-text">{user?.displayName || user?.username || 'Stylist'}</span>
+          <span className="gradient-text">{displayName}</span>
         </h1>
         <p className="text-muted text-sm mt-3 max-w-lg">
           Your AI-powered style assistant is ready. What are we creating today?
@@ -102,12 +71,11 @@ export default function Dashboard() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.15, duration: 0.5 }}
-        className="grid grid-cols-3 gap-3 mb-10"
+        className="grid grid-cols-2 gap-3 mb-10"
       >
         {[
-          { label: 'Wardrobe Pieces', value: wardrobeCount || '—', icon: '👗' },
-          { label: 'Skin Tone', value: skinTone ? '✓ Matched' : 'Not set', icon: '🎨', dot: skinTone },
           { label: 'AI Engine', value: 'Active', icon: '🤖', green: true },
+          { label: 'Account', value: user?.email?.split('@')[0] || '—', icon: '👤' },
         ].map(stat => (
           <div key={stat.label}
             className="glass-card p-4 flex items-center gap-3"
@@ -118,15 +86,9 @@ export default function Dashboard() {
             </div>
             <div className="min-w-0">
               <p className="text-xs text-muted truncate">{stat.label}</p>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                {stat.dot && (
-                  <div className="w-3 h-3 rounded-full flex-shrink-0 border border-white/10"
-                    style={{ backgroundColor: stat.dot }} />
-                )}
-                <p className={`text-sm font-bold truncate ${stat.green ? 'text-emerald-400' : 'text-bright'}`}>
-                  {stat.value}
-                </p>
-              </div>
+              <p className={`text-sm font-bold truncate mt-0.5 ${stat.green ? 'text-emerald-400' : 'text-bright'}`}>
+                {stat.value}
+              </p>
             </div>
           </div>
         ))}
@@ -196,23 +158,21 @@ export default function Dashboard() {
       </motion.div>
 
       {/* Quick tip */}
-      {!skinTone && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-          className="mt-8 p-4 rounded-2xl flex items-center gap-4 cursor-pointer"
-          style={{ background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.2)' }}
-          onClick={() => nav('/onboard')}
-        >
-          <div className="text-2xl">💡</div>
-          <div>
-            <p className="text-sm font-semibold text-bright">Complete your profile</p>
-            <p className="text-xs text-muted mt-0.5">Upload a selfie so AI can match outfits to your skin tone</p>
-          </div>
-          <div className="ml-auto text-sm font-semibold" style={{ color: '#A855F7' }}>Set up →</div>
-        </motion.div>
-      )}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6 }}
+        className="mt-8 p-4 rounded-2xl flex items-center gap-4 cursor-pointer"
+        style={{ background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.2)' }}
+        onClick={() => nav('/wardrobe')}
+      >
+        <div className="text-2xl">💡</div>
+        <div>
+          <p className="text-sm font-semibold text-bright">Start by adding clothes</p>
+          <p className="text-xs text-muted mt-0.5">Upload photos of your clothes — AI will auto-tag each item</p>
+        </div>
+        <div className="ml-auto text-sm font-semibold" style={{ color: '#A855F7' }}>Open Closet →</div>
+      </motion.div>
     </div>
   )
 }

@@ -1,81 +1,51 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react'
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth'
-import '../lib/firebase.js'
+import { createContext, useContext, useState, useEffect } from 'react'
+import { supabase } from '../lib/supabase'
 
 const AuthContext = createContext(null)
 
-const auth = getAuth()
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const stored = localStorage.getItem('fitcheck_auth_user')
-      return stored ? JSON.parse(stored) : null
-    } catch {
-      return null
-    }
-  })
-
-  const loginWithGoogle = useCallback(async () => {
-    const provider = new GoogleAuthProvider()
-    const result = await signInWithPopup(auth, provider)
-    const firebaseUser = result.user
-    const u = {
-      uid: firebaseUser.uid,
-      email: firebaseUser.email,
-      displayName: firebaseUser.displayName || firebaseUser.email.split('@')[0],
-      photoURL: firebaseUser.photoURL,
-      username: firebaseUser.email.split('@')[0],
-    }
-    setUser(u)
-    localStorage.setItem('fitcheck_auth_user', JSON.stringify(u))
-    localStorage.setItem('fitcheck_user_id', firebaseUser.uid.toLowerCase())
-    return u
-  }, [])
-
-  const logout = useCallback(async () => {
-    await signOut(auth)
-    setUser(null)
-    localStorage.removeItem('fitcheck_auth_user')
-    localStorage.removeItem('fitcheck_user_id')
-    localStorage.removeItem('fitcheck_skin_tone')
-    localStorage.removeItem('fitcheck_gender')
-    localStorage.removeItem('fitcheck_body_type')
-  }, [])
-
-  const updateProfile = useCallback((updates) => {
-    setUser(prev => {
-      if (!prev) return null
-      const updated = { ...prev, ...updates }
-      localStorage.setItem('fitcheck_auth_user', JSON.stringify(updated))
-      return updated
-    })
-  }, [])
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      if (firebaseUser) {
-        const u = {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          displayName: firebaseUser.displayName || firebaseUser.email.split('@')[0],
-          photoURL: firebaseUser.photoURL,
-          username: firebaseUser.email.split('@')[0],
-        }
-        setUser(u)
-        localStorage.setItem('fitcheck_auth_user', JSON.stringify(u))
-        localStorage.setItem('fitcheck_user_id', firebaseUser.uid.toLowerCase())
-      } else {
-        setUser(null)
-        localStorage.removeItem('fitcheck_auth_user')
-        localStorage.removeItem('fitcheck_user_id')
-      }
+    // Get current session on mount
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null)
+      setLoading(false)
     })
-    return unsubscribe
+
+    // Listen for auth changes (sign in, sign out, token refresh)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+    })
+
+    return () => subscription.unsubscribe()
   }, [])
 
+  const signInWithGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google' })
+    if (error) throw error
+  }
+
+  const signInWithEmail = async (email, password) => {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) throw error
+    return data
+  }
+
+  const signUpWithEmail = async (email, password) => {
+    const { data, error } = await supabase.auth.signUp({ email, password })
+    if (error) throw error
+    return data
+  }
+
+  const logout = async () => {
+    const { error } = await supabase.auth.signOut()
+    if (error) throw error
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loginWithGoogle, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, signInWithGoogle, signInWithEmail, signUpWithEmail, logout }}>
       {children}
     </AuthContext.Provider>
   )
@@ -86,4 +56,3 @@ export const useAuth = () => {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
   return ctx
 }
-

@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { motion, AnimatePresence } from 'framer-motion'
 import toast from 'react-hot-toast'
-import { addWardrobeItem, getWardrobe, deleteWardrobeItem, imageUrl } from '../utils/api'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 
 const OCCASIONS = ['casual', 'office', 'wedding', 'party', 'gym', 'beach', 'date', 'festival', 'formal']
 
@@ -26,7 +27,7 @@ const stagger = {
 }
 
 export default function Wardrobe() {
-  const userId = localStorage.getItem('fitcheck_user_id') || 'guest'
+  const { user } = useAuth()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -39,24 +40,23 @@ export default function Wardrobe() {
   const [panelOpen, setPanelOpen] = useState(false)
 
   const loadWardrobe = useCallback(async () => {
+    if (!user) return
     try {
-      const { data } = await getWardrobe(userId)
-      setItems(data.items || [])
+      const { data, error } = await supabase
+        .from('clothing_items')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      setItems(data || [])
     } catch {
       toast.error('Could not load wardrobe 😕')
     } finally {
       setLoading(false)
     }
-  }, [userId])
+  }, [user])
 
   useEffect(() => { loadWardrobe() }, [loadWardrobe])
-
-  useEffect(() => {
-    if (userId && !loading) {
-      localStorage.setItem(`fitcheck_count_${userId}`, items.length)
-    }
-  }, [items.length, userId, loading])
-
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: { 'image/*': [] }, maxFiles: 1,
@@ -69,20 +69,48 @@ export default function Wardrobe() {
   const handleUpload = async () => {
     if (!image) return toast.error('Drop a clothing photo first 📸')
     if (selectedOccasions.length === 0) return toast.error('Pick at least one occasion ✨')
-    const fd = new FormData()
-    fd.append('user_id', userId)
-    fd.append('label', label)
-    fd.append('occasion_tags', selectedOccasions.join(','))
-    fd.append('pattern', pattern)
-    fd.append('image', image)
     setUploading(true)
     try {
-      await addWardrobeItem(fd)
+      // 1. Upload image to Supabase Storage
+      const ext = image.name.split('.').pop()
+      const path = `${user.id}/${Date.now()}.${ext}`
+      const { error: uploadError } = await supabase.storage
+        .from('clothing-images')
+        .upload(path, image, { contentType: image.type })
+      if (uploadError) throw uploadError
+
+      // 2. Get the public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('clothing-images')
+        .getPublicUrl(path)
+
+      // 3. Trigger AI analysis via Edge Function
+      const { data: analysis, error: fnError } = await supabase.functions.invoke('analyze-clothing', {
+        body: { image_url: publicUrl },
+      })
+      if (fnError) console.warn('AI analysis failed, using defaults', fnError)
+
+      // 4. Save to clothing_items table
+      const { error: dbError } = await supabase.from('clothing_items').insert({
+        user_id: user.id,
+        image_url: publicUrl,
+        name: analysis?.name || label || 'Clothing item',
+        category: analysis?.category || 'unknown',
+        color: analysis?.color || '',
+        pattern: analysis?.pattern || pattern,
+        style: analysis?.style || 'casual',
+        formality: analysis?.formality || 3,
+        season: analysis?.season || [],
+        occasion_tags: selectedOccasions,
+      })
+      if (dbError) throw dbError
+
       toast.success('Added to your closet! 🔥')
       setImage(null); setPreview(null); setLabel(''); setSelectedOccasions([])
       setPanelOpen(false)
       loadWardrobe()
-    } catch {
+    } catch (err) {
+      console.error(err)
       toast.error('Upload failed 😬')
     } finally {
       setUploading(false)
@@ -91,7 +119,8 @@ export default function Wardrobe() {
 
   const handleDelete = async (itemId) => {
     try {
-      await deleteWardrobeItem(userId, itemId)
+      const { error } = await supabase.from('clothing_items').delete().eq('id', itemId)
+      if (error) throw error
       setItems(prev => prev.filter(i => i.id !== itemId))
       toast.success('Removed 🗑️')
     } catch {
@@ -332,9 +361,9 @@ function WardrobeCard({ item, onDelete }) {
       {/* Image */}
       <div className="aspect-[3/4] overflow-hidden relative"
         style={{ background: '#111118' }}>
-        {item.image_filename && !imgError ? (
+        {item.image_url && !imgError ? (
           <img
-            src={imageUrl(item.image_filename)}
+          src={item.image_url}
             alt={item.description}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             onError={() => setImgError(true)}

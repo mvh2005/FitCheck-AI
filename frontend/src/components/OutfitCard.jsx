@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { imageUrl } from '../utils/api'
+// With Supabase Storage, image_url is a full URL — no helper needed
 
 function ScoreBar({ label, value }) {
   return (
@@ -25,9 +25,9 @@ function ItemPhoto({ item, label }) {
     <div className="flex-1">
       <p className="label mb-1">{label}</p>
       <div className="aspect-[3/4] bg-blush overflow-hidden relative">
-        {item.image_filename && !imgError ? (
+        {item.image_url && !imgError ? (
           <img
-            src={imageUrl(item.image_filename)}
+            src={item.image_url}
             alt={label}
             className="w-full h-full object-cover"
             onError={() => setImgError(true)}

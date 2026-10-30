@@ -1,483 +1,239 @@
-# FitCheck.AI
+# FitCheck.ai
 
-
-
-> Your personal AI style assistant — outfit recommendations from your own wardrobe, matched to your skin tone and occasion.
-
-
+> Your personal AI wardrobe assistant — outfit recommendations from your own closet, matched to your occasion and style.
 
 ---
-
-
 
 ## What it does
 
+Upload your clothes once. Tell FitCheck.ai where you're going. Get AI-generated outfit combinations — top + bottom + shoes — picked from your actual wardrobe, with explanations for why each one works.
 
+**User journey:**
 
-Upload your clothes once. Tell FitCheck.ai where you're going. Get outfit combinations — top + bottom + shoes — picked from your actual wardrobe, scored for color harmony and skin tone compatibility.
-
-
-
-**How it works under the hood:**
-
-
-
-1. **Selfie → skin tone** — MediaPipe detects your face, samples forehead and cheek pixels, maps to Fitzpatrick scale
-
-2. **Photo → clothing features** — OpenCV KMeans extracts dominant colors; a vision + label classifier detects category (top / bottom / shoes / dress / outerwear)
-
-3. **Features → vectors** — `sentence-transformers` embeds occasion tags and style labels into a 387-dim vector stored in ChromaDB
-
-4. **Occasion → outfits** — query vector finds the closest items per category; outfit builder ranks combos by vector similarity + skin compatibility + color harmony + occasion match
-
-
+1. **Sign up / Log in** — email + password via Supabase Auth
+2. **Add clothes** — upload photos (camera or gallery) or paste an image URL; OpenAI Vision identifies the item automatically
+3. **Generate outfits** — pick an occasion, weather, preferred style, and how many outfits you want (1–5)
+4. **Review results** — swipe right to save, tap for detail, share
+5. **Saved outfits** — revisit your favourite combinations any time
 
 ---
 
-
-
-## Project structure
-
-
+## Architecture
 
 ```
-
-fitcheck-ai/
-├── backend/                        # FastAPI + Python ML stack
-│   ├── main.py                     # All API routes
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   ├── scripts/
-│   │   ├── dominant_color.py       # OpenCV KMeans color extraction
-│   │   ├── skin_tone_detection.py  # MediaPipe + Fitzpatrick scale
-│   │   └── clothing_classifier.py  # top / bottom / shoes detection
-│   ├── recommendation/
-│   │   ├── embeddings.py           # features → 387-dim vector
-│   │   ├── vectorstore.py          # ChromaDB read/write
-│   │   └── outfit_builder.py       # combo ranking + scoring
-│   └── data/                       # auto-created at runtime
-│       ├── chromadb/               # vector store (persisted)
-│       └── uploads/                # clothing photos
-├── frontend/                       # React + Vite + Tailwind
-│   ├── src/
-│   │   ├── main.jsx                # entry point
-│   │   ├── App.jsx                 # routing + nav
-│   │   ├── pages/
-│   │   │   ├── Onboard.jsx         # profile + skin tone setup
-│   │   │   ├── Wardrobe.jsx        # upload + manage clothes
-│   │   │   └── Recommend.jsx       # occasion → outfit results
-│   │   └── utils/api.js            # axios calls to backend
-│   ├── Dockerfile
-│   └── nginx.conf                  # SPA routing + API proxy
-├── tests/
-│   ├── conftest.py                 # synthetic image fixtures
-│   ├── test_cv.py                  # 29 CV unit tests
-│   ├── test_recommendation.py      # 35 recommendation unit tests
-│   └── test_api.py                 # 14 end-to-end API tests
-├── docker-compose.yml              # run everything with one command
-├── .env.example                    # environment variable template
-└── pytest.ini
-
+┌─────────────────────────┐
+│   React Native App      │
+│   (Expo + TypeScript)   │
+└──────────┬──────────────┘
+           │  anon key only (safe to expose)
+           ▼
+┌─────────────────────────┐
+│   Supabase              │
+│   Auth / DB / Storage   │
+└──────────┬──────────────┘
+           │  JWT-authenticated
+           ▼
+┌─────────────────────────┐
+│   Edge Functions (Deno) │
+│   analyze-clothing      │
+│   generate-outfits      │
+└──────────┬──────────────┘
+           │  server-side secret
+           ▼
+┌─────────────────────────┐
+│   OpenAI API            │
+│   gpt-4o (vision)       │
+└─────────────────────────┘
 ```
 
-
+> The OpenAI API key **never** leaves the server. It lives in Supabase Edge Function secrets only.
 
 ---
-
-
-
-## Quick start — Docker (recommended)
-
-
-
-**Requirements:** Docker + Docker Compose
-
-
-
-```bash
-
-# 1. Clone the repo
-
-git clone https://github.com/your-username/fitcheck-ai.git
-
-cd fitcheck-ai
-
-
-
-# 2. Set up environment
-
-cp .env.example .env
-
-
-
-# 3. Build and start
-
-docker-compose up --build
-
-```
-
-
-
-App is live at **http://localhost:5173**  
-
-
-
-To stop:
-
-```bash
-
-docker-compose down
-
-```
-
-
-
-Your wardrobe data and uploaded photos persist across restarts via Docker named volumes.
-
-
-
----
-
-
-
-## Local development setup
-
-
-
-### Backend
-
-
-
-**Requirements:** Python 3.11+
-
-
-
-```bash
-
-cd backend
-
-
-
-# Create virtual environment
-
-python -m venv venv
-
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
-
-
-# Install dependencies
-
-pip install -r requirements.txt
-
-
-
-# Start the API server
-
-uvicorn main:app --reload --port 5173
-
-```
-
-
-
-API available at: **http://localhost:8000**  
-
-Interactive docs: **http://localhost:8000/docs**
-
-
-
-### Frontend
-
-
-
-**Requirements:** Node.js 20+
-
-
-
-```bash
-
-cd frontend
-
-
-
-# Install dependencies
-
-npm install
-
-
-
-# Start dev server (proxies /api/* to backend:8000)
-
-npm run dev
-
-```
-
-
-
-App available at: **http://localhost:5173**
-
-
-
-> **Important:** Both backend and frontend must be running together for the full app to work.
-
-
-
----
-
-
-
-## Quick reference — common commands
-
-
-
-### Run everything at once (Docker)
-
-```bash
-
-docker-compose up --build
-
-```
-
-
-
-### Local development (open 2 terminals)
-
-
-
-**Terminal 1 — Backend:**
-
-```bash
-
-cd backend && source venv/bin/activate && uvicorn main:app --reload --port 8000
-
-```
-
-
-
-**Terminal 2 — Frontend:**
-
-```bash
-
-cd frontend && npm run dev
-
-```
-
-
-
----
-
-
-
-## Troubleshooting
-
-
-
-| Issue | Solution |
-|-------|----------|
-| `ModuleNotFoundError` in backend | Ensure Python 3.11+ is installed. Run `python --version` and verify venv is activated. |
-| `npm: command not found` | Install Node.js 20+ from [nodejs.org](https://nodejs.org) |
-| Port 8000 already in use | Kill process: `lsof -ti:8000 \| xargs kill -9` (macOS/Linux) or use `netstat -ano` (Windows) |
-| Port 5173 already in use | Vite will auto-increment to 5174; check terminal output for actual port |
-| ChromaDB connection error | Delete `/data/chromadb` directory and restart; data will regenerate on first upload |
-| CORS errors in frontend | Verify `ALLOWED_ORIGINS` in `.env` includes `http://localhost:5173` |
-| Clothes not uploading | Check `MAX_UPLOAD_MB` in `.env` (default: 20MB); image must be under limit |
-| MediaPipe skin detection fails | Ensure image has clear, well-lit face; try different lighting or angle |
-| Venv activation issues (Windows) | Run: `venv\Scripts\activate.bat` instead of the bash version |
-
-
-
----
-
-
-
-## API reference
-
-
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| `GET` | `/health` | Health check |
-| `POST` | `/onboard` | Save user profile + detect skin tone from selfie |
-| `POST` | `/wardrobe/add` | Upload clothing item → extract features → store in ChromaDB |
-| `GET` | `/wardrobe/{user_id}` | List all wardrobe items |
-| `DELETE` | `/wardrobe/{user_id}/{item_id}` | Remove a clothing item |
-| `POST` | `/recommend` | Get outfit combos for an occasion |
-| `GET` | `/profile/{user_id}` | Get user body profile |
-
-
-
-### Example: onboard a user
-
-
-
-```bash
-
-curl -X POST http://localhost:8000/onboard \
-
-  -F "user_id=priya" \
-
-  -F "gender=female" \
-
-  -F "body_type=athletic" \
-
-  -F "selfie=@/path/to/selfie.jpg"
-
-```
-
-
-
-### Example: add a clothing item
-
-
-
-```bash
-
-curl -X POST http://localhost:8000/wardrobe/add \
-
-  -F "user_id=priya" \
-
-  -F "label=navy blue kurta" \
-
-  -F "occasion_tags=wedding,festival" \
-
-  -F "pattern=solid" \
-
-  -F "image=@/path/to/kurta.jpg"
-
-```
-
-
-
-### Example: get outfit recommendations
-
-
-
-```bash
-
-curl -X POST http://localhost:8000/recommend \
-
-  -F "user_id=priya" \
-
-  -F "occasion=wedding" \
-
-  -F "style_preference=traditional"
-
-```
-
-
-
----
-
-
-
-## Running tests
-
-
-
-```bash
-
-cd backend
-
-
-
-# Install test dependencies
-
-pip install -r ../tests/requirements-test.txt
-
-
-
-# Run all 78 tests
-
-pytest ../tests/ -v
-
-
-
-# Run by module
-
-pytest ../tests/test_cv.py -v             # 29 CV unit tests
-
-pytest ../tests/test_recommendation.py -v # 35 recommendation tests
-
-pytest ../tests/test_api.py -v            # 14 API integration tests
-
-```
-
-
-
-Tests use synthetic in-memory images (no real photos needed) and redirect ChromaDB to a temp directory — production data is never touched.
-
-
-
----
-
-
-
-## Outfit scoring
-
-
-
-Each recommended outfit combo is scored across four factors:
-
-
-
-| Factor | Weight | What it checks |
-|--------|--------|----------------|
-| Vector similarity | 35% | How closely the item's embedding matches the occasion query |
-| Skin compatibility | 25% | Whether the clothing color suits the detected skin tone |
-| Color harmony | 20% | Whether top + bottom + shoes colors work well together |
-| Occasion match | 20% | Whether the item is tagged for the requested occasion |
-
-
-
----
-
-
-
-## Environment variables
-
-
-
-Copy `.env.example` to `.env` and configure:
-
-
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `APP_ENV` | `development` | `development` or `production` |
-| `SECRET_KEY` | — | Random secret for future auth (generate with `openssl rand -hex 32`) |
-| `CHROMA_DB_PATH` | `/app/data/chromadb` | Where ChromaDB stores its data |
-| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | sentence-transformers model name |
-| `ALLOWED_ORIGINS` | `http://localhost` | Comma-separated CORS origins |
-| `MAX_UPLOAD_MB` | `20` | Max clothing photo size in MB |
-
-
-
----
-
-
 
 ## Tech stack
 
-
-
 | Layer | Technology |
 |-------|------------|
-| Frontend | React 18, Vite, Tailwind CSS, Framer Motion |
-| Backend | FastAPI, Python 3.11 |
-| Computer vision | OpenCV, MediaPipe |
-| NLP / embeddings | sentence-transformers (`all-MiniLM-L6-v2`) |
-| Vector database | ChromaDB (cosine similarity) |
-| Containerisation | Docker, docker-compose, nginx |
-| Testing | pytest, httpx, pytest-asyncio |
-
-
+| Mobile app | React Native + Expo SDK 51 + TypeScript |
+| Navigation | Expo Router (file-based) |
+| Authentication | Supabase Auth (email/password) |
+| Database | Supabase PostgreSQL with RLS |
+| Image storage | Supabase Storage (`wardrobe` bucket) |
+| AI — clothing analysis | OpenAI `gpt-4o` vision via Edge Function |
+| AI — outfit generation | OpenAI `gpt-4o` via Edge Function |
+| Backend | Supabase Edge Functions (Deno) |
+| State management | Zustand + TanStack React Query |
+| Validation | Zod |
+| Haptics | expo-haptics |
+| Secure token storage | expo-secure-store |
 
 ---
 
+## Project structure
 
+```
+fitcheck-ai/
+├── mobile/                         # React Native + Expo app
+│   ├── app/
+│   │   ├── _layout.tsx             # Root layout, auth listener
+│   │   ├── (auth)/
+│   │   │   ├── login.tsx           # Email/password login
+│   │   │   └── signup.tsx          # Create account
+│   │   ├── (tabs)/
+│   │   │   ├── index.tsx           # Home — AI outfit generator
+│   │   │   ├── saved.tsx           # Saved/favourited outfits
+│   │   │   ├── collections.tsx     # Digital wardrobe / closet
+│   │   │   └── profile.tsx         # Profile + settings
+│   │   ├── add-item.tsx            # Add clothing (photo or URL)
+│   │   └── outfit/[id].tsx         # Outfit detail + share
+│   ├── components/
+│   │   ├── OccasionSelector.tsx    # 9-occasion grid with animations
+│   │   ├── WeatherCard.tsx         # Weather picker (4 options)
+│   │   ├── RecommendationCount.tsx # 1–5 bubble selector
+│   │   ├── OutfitCard.tsx          # Swipeable outfit card
+│   │   └── ClothingGrid.tsx        # 3-column wardrobe grid
+│   ├── lib/
+│   │   ├── supabase.ts             # Supabase client + DB types
+│   │   └── api.ts                  # Full API layer (CRUD + Edge calls)
+│   ├── store/
+│   │   ├── authStore.ts            # Zustand — session + profile
+│   │   └── wardrobeStore.ts        # Zustand — wardrobe items
+│   └── utils/
+│       └── theme.ts                # Design tokens, occasions, weather
+│
+├── supabase/
+│   ├── migrations/
+│   │   └── 001_initial_schema.sql  # All tables, RLS, storage, indexes
+│   ├── functions/
+│   │   ├── analyze-clothing/       # OpenAI Vision → clothing metadata
+│   │   └── generate-outfits/       # Wardrobe filter → OpenAI → outfits
+│   └── config.toml
+│
+└── .env.example
+```
+
+---
+
+## Database schema
+
+| Table | Purpose |
+|-------|---------|
+| `profiles` | User display name, gender, body type |
+| `clothing_items` | All wardrobe items with AI-extracted metadata |
+| `outfit_requests` | Log of each generation request |
+| `outfits` | Generated outfit records (title + AI explanation) |
+| `outfit_items` | Junction table: outfit ↔ clothing items with roles |
+| `favorites` | Saved/favourited outfits per user |
+
+All tables use **Row Level Security** — users can only access their own data.
+
+---
+
+## Quick start (mobile)
+
+**Requirements:** Node.js 20+, Expo CLI, a Supabase project
+
+### 1. Set up Supabase
+
+```bash
+# Install Supabase CLI
+npm install -g supabase
+
+# Log in
+supabase login
+
+# Link your project
+supabase link --project-ref <your-project-id>
+
+# Run the database migration
+supabase db push
+
+# Deploy edge functions
+supabase functions deploy analyze-clothing
+supabase functions deploy generate-outfits
+
+# Set the OpenAI API key as a secret (NEVER in the app)
+supabase secrets set OPENAI_API_KEY=sk-...
+```
+
+### 2. Configure the app
+
+```bash
+cd mobile
+cp .env.example .env
+```
+
+Edit `.env`:
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+> The anon key is safe to include — it is protected by Row Level Security.  
+> **Never add OPENAI_API_KEY here.**
+
+### 3. Start the app
+
+```bash
+cd mobile
+npm install
+npm start
+```
+
+Scan the QR code with **Expo Go** on your phone, or press `i` for iOS simulator / `a` for Android emulator.
+
+---
+
+## How the AI works
+
+### Clothing analysis (when you add an item)
+
+```
+Photo / URL
+     ↓ upload to Supabase Storage
+     ↓ public URL
+Edge Function: analyze-clothing
+     ↓ OpenAI gpt-4o (vision)
+     ↓ structured JSON
+{
+  category, color, pattern,
+  style, formality, season, ...
+}
+     ↓
+Save to clothing_items table
+```
+
+### Outfit generation
+
+```
+User selects: occasion + weather + style + count
+     ↓
+Edge Function: generate-outfits
+     ↓ Stage 1: Hard filter wardrobe by season + formality
+     ↓ Stage 2: Build structured prompt with item metadata + images
+     ↓ OpenAI gpt-4o
+     ↓ Structured JSON: outfit titles + item IDs + reasoning
+     ↓ Validate clothing IDs exist in user's wardrobe
+     ↓ Save outfits + outfit_items to DB
+     ↓
+Return full outfits with clothing item details
+```
+
+The AI is always told to reference **exact clothing IDs** from the user's wardrobe — it cannot invent items.
+
+---
+
+## Environment variables
+
+| Variable | Where | Description |
+|----------|-------|-------------|
+| `EXPO_PUBLIC_SUPABASE_URL` | mobile `.env` | Your Supabase project URL |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | mobile `.env` | Supabase publishable anon key |
+| `OPENAI_API_KEY` | Supabase Edge Function secret | **Never in the app** |
+
+---
 
 ## License
-
-
 
 MIT
