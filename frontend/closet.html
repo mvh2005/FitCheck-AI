@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
+<meta name="theme-color" content="#203e32">
+<title>FitCheck-AI · My closet</title>
+<link rel="stylesheet" href="/closet.css">
+<script type="module" src="/closet.mjs"></script>
+</head>
+<body>
+<header><div class="bar">
+  <strong class="logo">FitCheck<span>✦</span></strong>
+  <nav aria-label="Main"><button data-page="wardrobe">Wardrobe</button><button data-page="style">Style me</button><button data-page="saved">Saved</button></nav>
+  <button id="profile" title="Manage profiles and face photo" disabled>My closet</button>
+</div></header>
+<main>
+<p id="status" role="status">Opening local wardrobe…</p>
+<section id="wardrobe">
+  <div class="banner">
+    <div class="intro"><small>PERSONAL COLLECTION</small><h1>Your <em>wardrobe</em></h1>
+    <p id="summary"></p><button class="primary" id="add" disabled>＋ Add clothing</button></div>
+    <div id="preview" aria-hidden="true">
+      <svg viewBox="0 0 410 235" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="fabric" x2=".8" y2="1"><stop stop-color="#faf6eb"/><stop offset="1" stop-color="#cfbaa1"/></linearGradient>
+          <linearGradient id="leather" x2=".8" y2="1"><stop stop-color="#b55d43"/><stop offset="1" stop-color="#682d23"/></linearGradient>
+          <pattern id="rib" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0v4" stroke="#86654f" opacity=".16"/></pattern>
+        </defs>
+        <g transform="translate(27 41) rotate(-11 90 80)">
+          <rect width="175" height="184" rx="8" fill="#fffdf6"/>
+          <rect x="9" y="9" width="157" height="149" rx="3" fill="#e2dbcc"/>
+          <path id="knit" d="M66 33Q87 50 108 33L139 49 157 118 137 123 121 82 125 141H49L53 82 37 123 17 118 35 49Z" fill="url(#fabric)" stroke="#b4a38c"/>
+          <use href="#knit" fill="url(#rib)"/>
+          <path d="M66 36Q87 66 108 36M50 134H124" stroke="#bdaa93" stroke-width="6"/>
+          <path d="M77 170h22" stroke="#a78b70" stroke-width="2"/>
+        </g>
+        <g transform="translate(183 10) rotate(9 86 90)">
+          <rect width="178" height="190" rx="8" fill="#fffdf6"/>
+          <rect x="9" y="9" width="160" height="156" rx="3" fill="#ebd6bf"/>
+          <path d="M56 94C57 13 122 13 123 94" stroke="#753c2c" stroke-width="8"/>
+          <path d="M38 77H139L151 145Q89 156 26 145Z" fill="url(#leather)"/>
+          <path d="M38 77H139L135 110Q90 119 42 110Z" fill="#9c4834" stroke="#773826"/>
+          <rect x="77" y="104" width="24" height="12" rx="3" fill="#e3b774"/>
+          <circle cx="89" cy="110" r="4" fill="#875426"/>
+          <path d="M79 177h22" stroke="#a78b70" stroke-width="2"/>
+        </g>
+        <path d="M158 8Q161 30 183 32Q161 35 158 57Q155 35 133 32Q155 30 158 8M365 151Q367 167 384 169Q367 171 365 187Q363 171 346 169Q363 167 365 151" fill="#ffefaf"/>
+      </svg>
+    </div>
+  </div>
+  <button id="setup" class="setup" hidden>Add a profile photo to personalize Style me <span>→</span></button>
+  <div class="row tools"><h2 id="pieceCount">All pieces</h2>
+    <input id="search" type="search" placeholder="Search name, color, style…" aria-label="Search your wardrobe"><select aria-label="Filter by category" id="filter"><option value="">All categories</option></select></div>
+  <div id="grid" class="grid"></div>
+</section>
+<section id="style" hidden>
+  <small>YOUR PERSONAL STYLIST</small><h1>Style <em>me</em></h1>
+  <form id="preferences" class="panel">
+    <div class="fields">
+      <label>Occasion<select name="occasion"></select></label>
+      <label>Style<select name="style"></select></label>
+      <label>Weather<select name="weather"></select></label>
+      <label>Looks requested<input name="count" type="number" min="1" max="10" value="3" required></label>
+    </div>
+    <label>Build around<select id="anchor" name="anchor"><option value="">Any piece</option></select></label>
+    <div class="extras">
+      <label><input type="checkbox" name="shoes" checked> Footwear</label>
+      <label><input type="checkbox" name="accessories" checked> Accessory</label>
+    </div>
+    <p id="extrasHint"></p>
+    <fieldset><legend>Skin tone · optional</legend><p id="toneHint"></p><div id="tones"></div></fieldset>
+    <label>Contrast with your swatch<select name="contrast" disabled><option value="Any">No preference</option><option value="High">High contrast</option><option value="Low">Low contrast</option></select></label>
+    <p>Use high or low contrast to rank colors against this swatch. Choose Off to ignore it.</p>
+    <button class="primary">Find outfits ✦</button>
+  </form>
+  <div id="results" aria-live="polite"></div>
+</section>
+<section id="saved" hidden><small>YOUR LOOKBOOK</small><h1>Saved <em>outfits</em></h1><div id="favorites"></div></section>
+<footer><p id="offline" role="status"></p>
+  <details><summary>Use FitCheck offline</summary>
+    <p>Wait for “Ready offline”, then use Install app or Add to Home Screen in your browser if available. Use HTTPS or localhost on this device. Each browser or installation may have separate storage.</p>
+  </details>
+  Stored in this browser only. Clearing site data removes your closets.</footer>
+</main>
+<dialog id="editor">
+<form id="item">
+  <div class="row"><h2 id="editorTitle">Add clothing</h2><button type="button" class="close" aria-label="Close">×</button></div>
+  <label>Product page or image URL · optional<input type="url" name="source" placeholder="https://shop.example/product" maxlength="4096"></label>
+  <button id="import" type="button">Import from link</button>
+  <p>Pressing Import contacts the shop and its image host. They see your IP and requested URLs. No cookies or wardrobe photos are sent. New pieces save automatically when the category is clear. Tap a card to correct it.</p>
+  <p>Or paste a photo, upload an image or choose a saved .mhtml page (up to 30 MB). A link can also match photos in an archive offline.</p>
+  <div class="upload"><img alt="Clothing preview" id="photo" hidden><label>Choose photo or archive<input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/avif,.mhtml,.mht"></label></div>
+  <div id="choices"></div>
+  <p role="status" id="photoStatus"></p>
+  <label>Piece name<input name="title" required maxlength="60" placeholder="E.g. Linen shirt"></label>
+  <div class="fields">
+    <label>Category<select name="role"></select></label>
+    <label>Color<select name="color"></select></label>
+    <label>Occasion<select name="occasion"></select></label>
+    <label>Style<select name="style"></select></label>
+    <label>Weather<select name="weather"></select></label>
+  </div>
+  <p>Check the estimated color and category. “Any” means flexible.</p>
+  <div class="row"><button class="primary" id="saveItem">Save piece</button><button type="button" id="remove" hidden>Delete piece</button></div>
+  <button type="button" id="stylePiece" hidden>Style this piece →</button>
+  <p id="itemError" role="alert"></p>
+</form>
+</dialog>
+<dialog id="printBoard">
+  <div class="row"><h2>Your outfit board</h2><button type="button" class="close" aria-label="Close">×</button></div>
+  <img id="printPreview" hidden alt="Outfit board of the selected garment photos and palette">
+  <p id="printStatus" role="status"></p>
+  <a id="downloadBoard" class="primary" hidden download="FitCheck-outfit.png">Download PNG ↓</a>
+</dialog>
+<dialog id="profiles">
+  <div class="row"><h2 id="profileHeading">Your profile</h2><button type="button" class="close" aria-label="Close">×</button></div>
+  <form id="create">
+    <label id="newName" hidden>New profile name<input required maxlength="30" name="closet" disabled></label>
+    <p>Use a centered, close-up face photo in daylight. Only a small crop and your chosen swatch stay in this browser. Anyone using this browser profile can open them.</p>
+    <div class="portraitRow">
+      <button type="button" id="portrait" aria-label="Choose photo or tap a cheek to sample color"><img id="face" alt="Profile photo" hidden><span id="faceEmpty">＋</span></button>
+      <div><button type="button" id="chooseFace">Choose photo</button>
+      <button type="button" id="takeFace">Take selfie</button>
+      <input type="file" hidden id="cameraFile" capture="user" accept="image/*">
+      <input type="file" hidden id="faceFile" accept="image/jpeg,image/png,image/webp,image/avif">
+      <button type="button" id="clearFace" hidden>Remove photo</button></div>
+    </div>
+    <p id="faceStatus" role="status"></p>
+    <fieldset><legend>Check your swatch</legend><div id="profileTones"></div></fieldset>
+    <p>Lighting can change the estimate. Choose another shade or select Off.</p>
+    <button class="primary" id="saveProfile">Save profile</button>
+    <button type="button" id="backProfile" hidden>Cancel</button>
+    <p role="alert" id="createError"></p>
+  </form>
+  <section id="switcher"><h3>Local profiles</h3><div id="list"></div>
+    <button id="newProfile">＋ Create profile</button></section>
+</dialog>
+</body></html>
